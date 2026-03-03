@@ -1,0 +1,1356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FEUP FluidosI — CFD Visualizer</title>
+
+  <!-- Fonts: Newton-era serif typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+
+  <!-- KaTeX for LaTeX formulae -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/contrib/auto-render.min.js"
+          onload="renderMathInElement(document.body, {delimiters:[
+            {left:'$$',right:'$$',display:true},
+            {left:'$',right:'$',display:false}
+          ]})"></script>
+
+  <!-- Plotly -->
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+
+  <style>
+    /* ══════════════════════════════════════════════
+       FOUNDATION — Newton-era warm dark palette
+    ══════════════════════════════════════════════ */
+    :root {
+      --bg:          #0e0b07;
+      --panel:       #181108;
+      --panel-raised:#1e1609;
+      --border:      #4a3820;
+      --border-gold: #7a5c28;
+      --gold:        #c8a030;
+      --gold-light:  #e8c870;
+      --gold-dim:    #7a6018;
+      --crimson:     #7a1818;
+      --crimson-lit: #a82222;
+      --text:        #e0d0a8;
+      --text-dim:    #8a7a58;
+      --text-muted:  #5a4a30;
+      --green:       #3a6b32;
+      --green-lit:   #4e8f43;
+      --ink:         #c8b880;
+
+      --font-head:   'IM Fell English', Georgia, serif;
+      --font-body:   'Cormorant Garamond', Georgia, serif;
+      --font-mono:   'Courier New', Courier, monospace;
+
+      --radius:      0px;
+      --shadow-brass: inset 0 1px 0 rgba(220,180,80,.25), inset 0 -1px 0 rgba(0,0,0,.5);
+      --shadow-inset: inset 0 2px 6px rgba(0,0,0,.6);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: 16px;
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    /* ── Scrollbar ── */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border); }
+
+    /* ══════════════════════════════════════════════
+       ORNAMENTAL RULES & DIVIDERS
+    ══════════════════════════════════════════════ */
+    .rule-gold {
+      border: none;
+      height: 1px;
+      background: linear-gradient(to right, transparent, var(--border-gold), transparent);
+      margin: 0;
+    }
+
+    /* ══════════════════════════════════════════════
+       NAVBAR
+    ══════════════════════════════════════════════ */
+    .topbar {
+      background: var(--panel-raised);
+      border-bottom: 2px solid var(--border-gold);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      box-shadow: 0 2px 12px rgba(0,0,0,.6);
+    }
+    .topbar-brand {
+      font-family: var(--font-head);
+      font-size: 1.05rem;
+      color: var(--gold-light);
+      letter-spacing: .06em;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .topbar-brand small {
+      font-size: .7em;
+      color: var(--text-dim);
+      font-style: italic;
+    }
+    .case-tabs {
+      display: flex;
+      gap: 6px;
+      flex: 1;
+    }
+    .case-tab {
+      font-family: var(--font-head);
+      font-size: .82rem;
+      letter-spacing: .04em;
+      padding: 5px 16px;
+      background: linear-gradient(180deg, var(--panel-raised) 0%, var(--panel) 100%);
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+      cursor: pointer;
+      transition: all .15s;
+      box-shadow: var(--shadow-brass);
+    }
+    .case-tab:hover {
+      border-color: var(--border-gold);
+      color: var(--text);
+    }
+    .case-tab.active {
+      background: linear-gradient(180deg, #2a1e08 0%, #1a1200 100%);
+      border-color: var(--gold);
+      color: var(--gold-light);
+      box-shadow: inset 0 1px 0 rgba(220,180,80,.2), 0 0 8px rgba(200,160,48,.15);
+    }
+    .status-badge {
+      font-family: var(--font-body);
+      font-size: .78rem;
+      padding: 3px 12px;
+      border: 1px solid var(--border);
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      background: var(--panel);
+      margin-left: auto;
+      flex-shrink: 0;
+    }
+    .status-badge.running  { border-color: var(--gold);    color: var(--gold);    }
+    .status-badge.done     { border-color: var(--green);   color: var(--green-lit); }
+    .status-badge.error    { border-color: var(--crimson); color: var(--crimson-lit); }
+    .status-badge.starting { border-color: var(--gold-dim); color: var(--gold-dim); }
+
+    /* ══════════════════════════════════════════════
+       LAYOUT
+    ══════════════════════════════════════════════ */
+    .main {
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      gap: 0;
+      height: calc(100vh - 49px);
+    }
+
+    /* ══════════════════════════════════════════════
+       PANELS
+    ══════════════════════════════════════════════ */
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+    }
+    .panel-title {
+      font-family: var(--font-head);
+      font-size: .78rem;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: var(--gold-dim);
+      padding: 7px 14px;
+      background: var(--panel-raised);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* ══════════════════════════════════════════════
+       LEFT COLUMN
+    ══════════════════════════════════════════════ */
+    .left-col {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border-right: 1px solid var(--border);
+    }
+
+    /* Field selector strip */
+    .field-strip {
+      background: var(--panel-raised);
+      border-bottom: 1px solid var(--border);
+      padding: 7px 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .field-strip-label {
+      font-family: var(--font-body);
+      font-size: .75rem;
+      color: var(--text-dim);
+      letter-spacing: .06em;
+      margin-right: 4px;
+    }
+    .field-btn {
+      font-family: var(--font-body);
+      font-size: .78rem;
+      padding: 3px 14px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-dim);
+      cursor: pointer;
+      transition: all .12s;
+      letter-spacing: .04em;
+    }
+    .field-btn:hover { border-color: var(--border-gold); color: var(--text); }
+    .field-btn.active {
+      background: linear-gradient(180deg, #2a1e08 0%, #1c1400 100%);
+      border-color: var(--gold);
+      color: var(--gold-light);
+    }
+    .quiver-label {
+      font-family: var(--font-body);
+      font-size: .78rem;
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      margin-left: 8px;
+    }
+    .quiver-label input { accent-color: var(--gold); }
+
+    /* Plot area */
+    .plot-wrap {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+    #plot { width: 100%; height: 100%; }
+    .plot-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(14,11,7,.82);
+      font-family: var(--font-head);
+      font-size: 1rem;
+      color: var(--text-dim);
+      font-style: italic;
+      letter-spacing: .04em;
+      text-align: center;
+      padding: 20px;
+    }
+
+    /* Time slider bar */
+    .time-strip {
+      background: var(--panel-raised);
+      border-top: 1px solid var(--border);
+      padding: 7px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .time-strip label {
+      font-size: .75rem;
+      color: var(--text-dim);
+      white-space: nowrap;
+    }
+    #time-slider {
+      flex: 1;
+      accent-color: var(--gold);
+      height: 3px;
+    }
+    #time-count { font-size: .72rem; color: var(--text-muted); white-space: nowrap; }
+    #time-label { color: var(--gold-light); }
+
+    /* Physics / diagram box */
+    .physics-area {
+      flex-shrink: 0;
+      max-height: 270px;
+      overflow-y: auto;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 0;
+    }
+    .case-diagram {
+      flex-shrink: 0;
+      width: 200px;
+      padding: 10px 12px;
+      border-right: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--panel-raised);
+    }
+    .case-diagram svg { width: 100%; height: 140px; }
+    .physics-text {
+      flex: 1;
+      padding: 10px 14px;
+      font-size: .88rem;
+      line-height: 1.7;
+    }
+    .physics-text h3 {
+      font-family: var(--font-head);
+      font-size: 1rem;
+      color: var(--gold-light);
+      margin-bottom: 6px;
+    }
+    .physics-text p { color: var(--text); margin-bottom: 6px; }
+    .physics-text .eqn {
+      background: rgba(0,0,0,.3);
+      border-left: 2px solid var(--gold-dim);
+      padding: 4px 10px;
+      margin: 6px 0;
+      font-size: .9rem;
+    }
+    .physics-text .refs {
+      font-style: italic;
+      color: var(--text-dim);
+      font-size: .78rem;
+      margin-top: 4px;
+    }
+
+    /* ══════════════════════════════════════════════
+       RIGHT COLUMN
+    ══════════════════════════════════════════════ */
+    .right-col {
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      gap: 0;
+    }
+
+    /* ── Brass buttons ── */
+    .btn {
+      font-family: var(--font-head);
+      font-size: .82rem;
+      letter-spacing: .06em;
+      padding: 6px 18px;
+      border: 1px solid var(--border-gold);
+      cursor: pointer;
+      transition: all .12s;
+      background: linear-gradient(180deg, #2e2008 0%, #1a1200 60%, #0e0c06 100%);
+      color: var(--gold-light);
+      box-shadow: var(--shadow-brass);
+    }
+    .btn:hover { border-color: var(--gold); color: #fff; box-shadow: var(--shadow-brass), 0 0 8px rgba(200,160,48,.2); }
+    .btn:active { box-shadow: var(--shadow-inset); }
+    .btn-run {
+      background: linear-gradient(180deg, #2a3a18 0%, #1a2a10 60%, #0e1a08 100%);
+      border-color: #4a6a28;
+      color: #90d060;
+    }
+    .btn-run:hover { border-color: var(--green-lit); color: #b8f080; }
+    .btn-sm { padding: 3px 12px; font-size: .76rem; }
+    .btn-ghost {
+      background: transparent;
+      border-color: var(--border);
+      color: var(--text-dim);
+    }
+    .btn-ghost:hover { border-color: var(--border-gold); color: var(--text); }
+
+    /* ── Parameter section ── */
+    .param-section { padding: 12px 14px; border-bottom: 1px solid var(--border); }
+
+    .param-label {
+      font-family: var(--font-head);
+      font-size: .72rem;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    /* Fluid selector */
+    .fluid-select {
+      width: 100%;
+      background: var(--panel-raised);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: .9rem;
+      padding: 5px 8px;
+      cursor: pointer;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M0 0 L6 8 L12 0Z' fill='%237a5c28'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      padding-right: 28px;
+    }
+    .fluid-select:focus { outline: none; border-color: var(--gold-dim); }
+    .fluid-select option { background: var(--panel); }
+
+    /* Velocity slider */
+    .velocity-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 2px;
+    }
+    #vel-slider {
+      flex: 1;
+      accent-color: var(--gold);
+    }
+    #vel-display {
+      font-family: var(--font-mono);
+      font-size: .85rem;
+      color: var(--gold-light);
+      min-width: 72px;
+      text-align: right;
+    }
+
+    /* Re display */
+    .re-display {
+      margin-top: 8px;
+      font-size: .82rem;
+      color: var(--text-dim);
+    }
+    .re-display span { color: var(--gold-light); font-family: var(--font-mono); }
+
+    /* Advanced toggle */
+    .adv-toggle {
+      font-family: var(--font-head);
+      font-size: .75rem;
+      letter-spacing: .08em;
+      color: var(--gold-dim);
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      padding: 0;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 10px;
+    }
+    .adv-toggle:hover { color: var(--gold); }
+    .adv-toggle .arr { transition: transform .2s; display: inline-block; }
+    .adv-toggle.open .arr { transform: rotate(90deg); }
+
+    #adv-params { display: none; }
+    #adv-params.open { display: block; }
+
+    .adv-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .adv-item { display: flex; flex-direction: column; gap: 2px; }
+    .adv-item label { font-size: .72rem; color: var(--text-muted); }
+    .adv-item input {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 3px 6px;
+      font-family: var(--font-mono);
+      font-size: .82rem;
+    }
+    .adv-item input:focus { outline: none; border-color: var(--gold-dim); }
+
+    /* Derived chips */
+    .derived-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 8px;
+    }
+    .chip {
+      font-size: .72rem;
+      padding: 2px 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-raised);
+      color: var(--text-dim);
+      font-family: var(--font-mono);
+    }
+    .chip span { color: var(--gold-light); }
+
+    /* Sim controls */
+    .sim-controls { padding: 12px 14px; border-bottom: 1px solid var(--border); }
+    .sim-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+    .progress-bar-wrap { margin-top: 8px; height: 3px; background: var(--border); }
+    .progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, var(--gold-dim), var(--gold));
+      width: 100%;
+      animation: shimmer 1.4s infinite;
+    }
+    @keyframes shimmer {
+      0%   { opacity: .5; }
+      50%  { opacity: 1; }
+      100% { opacity: .5; }
+    }
+
+    /* Log */
+    .log-section { flex: 1; display: flex; flex-direction: column; min-height: 180px; overflow: hidden; }
+    #log-output {
+      flex: 1;
+      overflow-y: auto;
+      font-family: var(--font-mono);
+      font-size: .72rem;
+      background: var(--bg);
+      color: var(--text-muted);
+      padding: 8px 10px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .log-time  { color: #6090c8; }
+    .log-cfl   { color: #5a9a48; }
+    .log-err   { color: #b84040; }
+    .log-step  { color: var(--gold-dim); }
+
+    /* ══════════════════════════════════════════════
+       SVG DIAGRAM STYLES (ink-on-parchment)
+    ══════════════════════════════════════════════ */
+    .diagram-svg text {
+      font-family: var(--font-body);
+      fill: var(--ink);
+    }
+    .diagram-svg .wall   { stroke: var(--ink); stroke-width: 2; fill: none; }
+    .diagram-svg .arrow  { stroke: var(--gold); stroke-width: 1.2; fill: none; marker-end: url(#arr); }
+    .diagram-svg .curl   { stroke: var(--gold-dim); stroke-width: 1; fill: none; stroke-dasharray: 3 2; marker-end: url(#arr-dim); }
+    .diagram-svg .hatch  { stroke: var(--text-muted); stroke-width: 0.8; opacity: 0.5; }
+    .diagram-svg .label  { font-size: 10px; }
+    .diagram-svg .shaded { fill: rgba(74,56,32,0.3); stroke: none; }
+  </style>
+</head>
+<body>
+
+<!-- ══ Navbar ══ -->
+<div class="topbar">
+  <span class="topbar-brand">
+    FEUP FluidosI &mdash; CFD Visualizer
+    <small> &nbsp;· OpenFOAM v2412</small>
+  </span>
+  <div class="case-tabs" id="case-tabs"></div>
+  <div class="status-badge" id="status-badge">idle</div>
+</div>
+
+<!-- ══ Main layout ══ -->
+<div class="main">
+
+  <!-- ── Left: Visualization ── -->
+  <div class="left-col">
+
+    <!-- Field selector -->
+    <div class="field-strip">
+      <span class="field-strip-label">Field</span>
+      <button class="field-btn active" data-field="U_mag">|U| velocity</button>
+      <button class="field-btn"        data-field="U_x">U&#x2093;</button>
+      <button class="field-btn"        data-field="U_y">U&#x1D67;</button>
+      <button class="field-btn"        data-field="p">Pressure</button>
+      <label class="quiver-label" style="margin-left:auto;">
+        <input type="checkbox" id="quiver-toggle" checked> flow arrows
+      </label>
+    </div>
+
+    <!-- Plot -->
+    <div class="plot-wrap">
+      <div id="plot"></div>
+      <div class="plot-overlay" id="plot-overlay">
+        Select a case and run a simulation to see results
+      </div>
+    </div>
+
+    <!-- Time slider -->
+    <div class="time-strip">
+      <label>t&nbsp;=&nbsp;<span id="time-label" style="color:var(--gold-light);">—</span></label>
+      <input type="range" id="time-slider" min="0" max="0" value="0" disabled>
+      <span id="time-count"></span>
+    </div>
+
+    <!-- Physics / diagram -->
+    <div class="physics-area">
+      <div class="case-diagram" id="case-diagram">
+        <!-- SVG injected by JS -->
+      </div>
+      <div class="physics-text" id="insight-box">
+        Select a case to see physics information.
+      </div>
+    </div>
+
+  </div><!-- /left-col -->
+
+  <!-- ── Right: Controls ── -->
+  <div class="right-col">
+
+    <!-- Simulation controls -->
+    <div class="sim-controls">
+      <div class="panel-title" style="margin: -12px -14px 10px; padding: 7px 14px;">
+        <span>Simulation</span>
+        <span id="cpu-time" style="font-size:.72rem;color:var(--text-muted);"></span>
+      </div>
+      <div class="sim-btns">
+        <button class="btn btn-run" id="run-btn" onclick="runCase()">&#x25B6; Run</button>
+        <button class="btn btn-ghost btn-sm" onclick="cleanCase()">Clean</button>
+        <button class="btn btn-ghost btn-sm" onclick="resetParams()">Reset</button>
+      </div>
+      <div class="progress-bar-wrap" id="progress-bar-wrap" style="display:none;">
+        <div class="progress-bar" id="progress-bar"></div>
+      </div>
+    </div>
+
+    <!-- Parameters -->
+    <div class="param-section">
+      <div class="panel-title" style="margin: -12px -14px 12px; padding: 7px 14px;">
+        Parameters
+      </div>
+
+      <!-- Fluid selector -->
+      <label class="param-label">Fluid</label>
+      <select class="fluid-select" id="fluid-select" onchange="onFluidChange()"></select>
+
+      <!-- Velocity slider -->
+      <label class="param-label" style="margin-top:10px;" id="vel-label">Inlet velocity</label>
+      <div class="velocity-row">
+        <input type="range" id="vel-slider" min="0.001" max="2" step="0.001" value="0.1"
+               oninput="onVelChange()">
+        <span id="vel-display">0.100 m/s</span>
+      </div>
+
+      <!-- Reynolds number display -->
+      <div class="re-display">Re = <span id="re-display">—</span></div>
+
+      <!-- Advanced options toggle -->
+      <button class="adv-toggle" id="adv-toggle" onclick="toggleAdv()">
+        <span class="arr">&#x25B6;</span> Advanced options
+      </button>
+      <div id="adv-params">
+        <div class="adv-grid" id="adv-grid"></div>
+      </div>
+
+      <button class="btn btn-sm" style="margin-top:12px; width:100%;" onclick="applyParams()">
+        Apply Parameters
+      </button>
+
+      <!-- Derived chips -->
+      <div class="derived-chips" id="derived-chips"></div>
+    </div>
+
+    <!-- Log -->
+    <div class="log-section">
+      <div class="panel-title">
+        <span>Solver log</span>
+        <button class="btn btn-ghost btn-sm" onclick="clearLog()">clear</button>
+      </div>
+      <div id="log-output">No output yet.</div>
+    </div>
+
+  </div><!-- /right-col -->
+</div><!-- /main -->
+
+<script>
+// ═══════════════════════════════════════════════════════
+//  State
+// ═══════════════════════════════════════════════════════
+let currentCase  = null;
+let caseInfo     = null;
+let times        = [];
+let currentField = "U_mag";
+let logOffset    = 0;
+let pollTimer    = null;
+let showVectors  = true;
+let fluids       = [];
+let allParams    = {};   // raw params from API
+let currentNu    = 1.004e-6;  // current kinematic viscosity
+let currentVel   = 0.1;
+
+// Case characteristic length key for Re computation
+const CHAR_LEN = {
+  "01_lid_cavity":    "L",
+  "02_channel_flow":  "H",
+  "03_backward_step": "h",
+};
+const VEL_KEY = {
+  "01_lid_cavity":    "U_lid",
+  "02_channel_flow":  "U_in",
+  "03_backward_step": "U_in",
+};
+const VEL_LABEL = {
+  "01_lid_cavity":    "Lid velocity",
+  "02_channel_flow":  "Inlet velocity",
+  "03_backward_step": "Inlet velocity",
+};
+// Which keys go into Advanced (everything except vel + Re is advanced)
+const BASIC_KEYS = new Set(["Re", "U_lid", "U_in"]);
+
+// ═══════════════════════════════════════════════════════
+//  Boot
+// ═══════════════════════════════════════════════════════
+document.addEventListener("DOMContentLoaded", async () => {
+  const [cases, fluidList] = await Promise.all([api("/api/cases"), api("/api/fluids")]);
+  fluids = fluidList;
+  buildFluidSelect();
+  buildTabs(cases);
+  await selectCase(cases[0].id, cases[0]);
+});
+
+function buildFluidSelect() {
+  const sel = document.getElementById("fluid-select");
+  fluids.forEach(f => {
+    const opt = document.createElement("option");
+    opt.value = f.id;
+    opt.textContent = f.name;
+    sel.appendChild(opt);
+  });
+  // Default: water
+  sel.value = "water";
+  currentNu = fluids.find(f => f.id === "water")?.nu ?? 1.004e-6;
+}
+
+// ═══════════════════════════════════════════════════════
+//  Tabs
+// ═══════════════════════════════════════════════════════
+function buildTabs(cases) {
+  const bar = document.getElementById("case-tabs");
+  cases.forEach(c => {
+    const b = document.createElement("button");
+    b.className = "case-tab";
+    b.textContent = c.name;
+    b.id = "tab-" + c.id;
+    b.onclick = () => selectCase(c.id, c);
+    bar.appendChild(b);
+  });
+}
+
+async function selectCase(cid, info) {
+  currentCase = cid;
+  logOffset   = 0;
+  caseInfo    = info;
+
+  document.querySelectorAll(".case-tab").forEach(b => b.classList.remove("active"));
+  document.getElementById("tab-" + cid).classList.add("active");
+
+  if (!info) {
+    const cases = await api("/api/cases");
+    info = cases.find(c => c.id === cid);
+    caseInfo = info;
+  }
+
+  // Update velocity label
+  document.getElementById("vel-label").textContent = VEL_LABEL[cid] || "Velocity";
+
+  updateDiagram(cid);
+  updateInsight(info);
+  await refreshParams();
+  await refreshTimes(true);
+  startPolling();
+}
+
+// ═══════════════════════════════════════════════════════
+//  Fluid / velocity change
+// ═══════════════════════════════════════════════════════
+function onFluidChange() {
+  const fid = document.getElementById("fluid-select").value;
+  const f = fluids.find(fl => fl.id === fid);
+  if (f) currentNu = f.nu;
+  updateReDisplay();
+}
+
+function onVelChange() {
+  const v = parseFloat(document.getElementById("vel-slider").value);
+  currentVel = v;
+  document.getElementById("vel-display").textContent = v.toFixed(3) + " m/s";
+  updateReDisplay();
+}
+
+function updateReDisplay() {
+  if (!currentCase || !allParams) return;
+  const L = allParams[CHAR_LEN[currentCase]] ?? 0.1;
+  const Re = (currentVel * L) / currentNu;
+  document.getElementById("re-display").textContent = Re.toFixed(1);
+}
+
+// ═══════════════════════════════════════════════════════
+//  Parameters
+// ═══════════════════════════════════════════════════════
+async function refreshParams() {
+  const data = await api(`/api/case/${currentCase}/params`);
+  allParams = data.params;
+
+  // Sync velocity slider to stored value
+  const vk = VEL_KEY[currentCase];
+  if (allParams[vk] !== undefined) {
+    currentVel = parseFloat(allParams[vk]);
+    const slider = document.getElementById("vel-slider");
+    // Set slider range: 0.001 to 3× stored value (min 2 m/s)
+    const max = Math.max(currentVel * 3, 2.0);
+    slider.max = max;
+    slider.value = currentVel;
+    document.getElementById("vel-display").textContent = currentVel.toFixed(3) + " m/s";
+  }
+
+  // Infer nu from stored Re and velocity
+  const L = allParams[CHAR_LEN[currentCase]] ?? 0.1;
+  if (allParams["Re"] && currentVel > 0 && L > 0) {
+    currentNu = (currentVel * L) / allParams["Re"];
+    // Find closest matching fluid
+    let best = fluids[0], bestDiff = Infinity;
+    fluids.forEach(f => {
+      const d = Math.abs(Math.log(f.nu) - Math.log(currentNu));
+      if (d < bestDiff) { bestDiff = d; best = f; }
+    });
+    document.getElementById("fluid-select").value = best.id;
+    currentNu = best.nu;
+  }
+
+  updateReDisplay();
+  renderAdvanced(data);
+  renderDerived(data.derived);
+}
+
+function renderAdvanced(data) {
+  const { params, editable_keys } = data;
+  const grid = document.getElementById("adv-grid");
+  grid.innerHTML = "";
+  const vk = VEL_KEY[currentCase];
+  editable_keys.forEach(key => {
+    if (BASIC_KEYS.has(key)) return; // shown in basic section
+    const div = document.createElement("div");
+    div.className = "adv-item";
+    const label = key.replace("_", " ");
+    div.innerHTML = `<label>${label}</label>
+      <input type="number" step="any" id="p-${key}" value="${params[key]}" data-key="${key}">`;
+    grid.appendChild(div);
+  });
+}
+
+function renderDerived(dv) {
+  const chips = document.getElementById("derived-chips");
+  chips.innerHTML = "";
+  const fmt = {
+    nu:          ["&nu;",        v => v.toExponential(2) + " m²/s"],
+    CFL_max:     ["CFL",         v => v.toFixed(3)],
+    L_entry:     ["L&#x2091;",  v => v.toFixed(3) + " m"],
+    X_reattach:  ["X&#x1D63;",  v => v.toFixed(3) + " m"],
+    steps:       ["steps",       v => v.toLocaleString()],
+  };
+  Object.entries(fmt).forEach(([k, [label, fn]]) => {
+    if (dv[k] !== undefined) {
+      const chip = document.createElement("div");
+      chip.className = "chip";
+      chip.innerHTML = `${label} = <span>${fn(dv[k])}</span>`;
+      chips.appendChild(chip);
+    }
+  });
+}
+
+async function applyParams() {
+  // Build param dict: velocity + Re from fluid/slider, plus advanced inputs
+  const L = allParams[CHAR_LEN[currentCase]] ?? 0.1;
+  const Re = (currentVel * L) / currentNu;
+  const data = { Re: Re };
+  const vk = VEL_KEY[currentCase];
+  data[vk] = currentVel;
+
+  document.querySelectorAll("[id^=p-]").forEach(inp => {
+    data[inp.dataset.key] = parseFloat(inp.value);
+  });
+
+  const resp = await api(`/api/case/${currentCase}/params`, "POST", data);
+  allParams = resp.params;
+  renderDerived(resp.derived);
+  updateReDisplay();
+}
+
+async function resetParams() {
+  const data = await api(`/api/case/${currentCase}/reset`, "POST");
+  allParams = data.params;
+  renderAdvanced(data);
+  renderDerived(data.derived);
+  // Re-sync sliders
+  const vk = VEL_KEY[currentCase];
+  if (allParams[vk] !== undefined) {
+    currentVel = parseFloat(allParams[vk]);
+    const slider = document.getElementById("vel-slider");
+    slider.max = Math.max(currentVel * 3, 2.0);
+    slider.value = currentVel;
+    document.getElementById("vel-display").textContent = currentVel.toFixed(3) + " m/s";
+  }
+  updateReDisplay();
+}
+
+function toggleAdv() {
+  const btn = document.getElementById("adv-toggle");
+  const panel = document.getElementById("adv-params");
+  btn.classList.toggle("open");
+  panel.classList.toggle("open");
+}
+
+// ═══════════════════════════════════════════════════════
+//  Run / Clean
+// ═══════════════════════════════════════════════════════
+async function runCase() {
+  await applyParams();
+  const resp = await api(`/api/case/${currentCase}/run`, "POST");
+  if (resp.error) { alert(resp.error); return; }
+  logOffset = 0;
+  document.getElementById("log-output").textContent = "";
+  document.getElementById("progress-bar-wrap").style.display = "block";
+}
+
+async function cleanCase() {
+  const resp = await api(`/api/case/${currentCase}/clean`, "POST");
+  if (resp.error) { alert(resp.error); return; }
+  times = [];
+  updateSlider();
+  Plotly.purge("plot");
+  showOverlay("Case cleaned. Run a simulation to see results.");
+  document.getElementById("log-output").textContent = "Cleaned.";
+  document.getElementById("progress-bar-wrap").style.display = "none";
+}
+
+function clearLog() { document.getElementById("log-output").textContent = ""; logOffset = 0; }
+
+// ═══════════════════════════════════════════════════════
+//  Time steps
+// ═══════════════════════════════════════════════════════
+async function refreshTimes(reset) {
+  const newTimes = await api(`/api/case/${currentCase}/times`);
+  const hadMore = newTimes.length > times.length;
+  times = newTimes;
+  updateSlider();
+
+  if (reset && times.length > 0) {
+    setSliderToEnd();
+    await updatePlot();
+  } else if (hadMore) {
+    setSliderToEnd();
+    await updatePlot();
+  } else if (times.length === 0) {
+    showOverlay("Run the simulation to see results.");
+  }
+}
+
+function updateSlider() {
+  const slider = document.getElementById("time-slider");
+  const count  = document.getElementById("time-count");
+  slider.max = Math.max(0, times.length - 1);
+  slider.disabled = times.length === 0;
+  count.textContent = times.length > 0 ? `${times.length} steps` : "";
+}
+
+function setSliderToEnd() {
+  const slider = document.getElementById("time-slider");
+  slider.value = times.length - 1;
+  document.getElementById("time-label").textContent = times[times.length - 1];
+}
+
+document.getElementById("time-slider").addEventListener("input", async e => {
+  const t = times[parseInt(e.target.value)];
+  document.getElementById("time-label").textContent = t;
+  await updatePlot(t);
+});
+
+// ═══════════════════════════════════════════════════════
+//  Field buttons
+// ═══════════════════════════════════════════════════════
+document.querySelectorAll(".field-btn").forEach(btn => {
+  btn.addEventListener("click", async () => {
+    document.querySelectorAll(".field-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    currentField = btn.dataset.field;
+    await updatePlot();
+  });
+});
+
+document.getElementById("quiver-toggle").addEventListener("change", async e => {
+  showVectors = e.target.checked;
+  await updatePlot();
+});
+
+// ═══════════════════════════════════════════════════════
+//  Plot
+// ═══════════════════════════════════════════════════════
+async function updatePlot(t) {
+  const time = t || times[parseInt(document.getElementById("time-slider").value)];
+  if (!time || !currentCase) return;
+  document.getElementById("time-label").textContent = time;
+
+  const data = await api(`/api/case/${currentCase}/field/${time}/${currentField}`);
+  if (data.error) { console.error(data.error); return; }
+  renderPlot(data);
+}
+
+function renderPlot(data) {
+  hideOverlay();
+
+  const isDiv = (currentField === "p" || currentField === "U_x" || currentField === "U_y");
+  const colorscale = isDiv ? "RdBu" : "Viridis";
+
+  const layout = {
+    autosize: true,
+    paper_bgcolor: "#0e0b07",
+    plot_bgcolor:  "#0e0b07",
+    font:   { color: "#8a7a58", size: 10, family: "'Cormorant Garamond', serif" },
+    xaxis:  {
+      title: "x (m)", color: "#8a7a58", gridcolor: "#1e1609",
+      scaleanchor: "y", scaleratio: 1,
+      showgrid: true, zeroline: false, tickfont: { size: 9 },
+    },
+    yaxis:  {
+      title: "y (m)", color: "#8a7a58", gridcolor: "#1e1609",
+      showgrid: true, zeroline: false, tickfont: { size: 9 },
+    },
+    margin: { l: 55, r: 15, t: 10, b: 46 },
+    shapes: [],
+    annotations: [],
+  };
+
+  const traces = [];
+
+  function heatTrace(x, y, z, showscale, extra) {
+    const allZ   = z.flat();
+    const absmax = Math.max(...allZ.map(Math.abs), 1e-12);
+    // For diverging fields: symmetric around 0. For magnitude: actual data range.
+    const zmin = isDiv ? -absmax : Math.min(...allZ);
+    const zmax = isDiv ?  absmax : Math.max(...allZ, 1e-12);
+    return {
+      type: "heatmap", x, y, z,
+      colorscale, reversescale: false,
+      zmin, zmax, showscale,
+      zsmooth: "best",   // smooth the coarse grid — much more readable
+      colorbar: showscale ? {
+        thickness: 12, len: 0.9,
+        tickfont: { color: "#8a7a58", size: 9 },
+        title: { text: fieldLabel(), side: "right", font: { color: "#8a7a58", size: 10 } },
+      } : undefined,
+      hoverongaps: false,
+      ...extra,
+    };
+  }
+
+  if (data.type === "single") {
+    traces.push(heatTrace(data.x, data.y, data.z, true, {}));
+
+    if (data.poiseuille && currentField === "U_mag") {
+      const p = data.poiseuille;
+      traces.push({
+        type: "scatter", mode: "lines",
+        x: p.u, y: p.y,
+        name: "Poiseuille (analytical)",
+        line: { color: "#c8a030", width: 2, dash: "dash" },
+        xaxis: "x2", yaxis: "y",
+        showlegend: true,
+      });
+      layout.xaxis2 = {
+        title: "U (m/s)", overlaying: "x", side: "top",
+        color: "#8a7a58", showgrid: false, zeroline: false,
+        range: [0, Math.max(...p.u) * 1.3],
+      };
+      layout.legend = {
+        x: 0.01, y: 0.99, bgcolor: "rgba(14,11,7,0.7)",
+        font: { color: "#e0d0a8", size: 9, family: "'Cormorant Garamond', serif" },
+        bordercolor: "#4a3820", borderwidth: 1,
+      };
+    }
+
+  } else if (data.type === "bfs") {
+    const allVals = [
+      ...data.inlet.z.flat(),
+      ...data.downstream_upper.z.flat(),
+      ...data.downstream_lower.z.flat(),
+    ];
+    const absmax = Math.max(...allVals.map(Math.abs), 1e-12);
+    const zmin   = isDiv ? -absmax : Math.min(...allVals);
+    const zmax   = isDiv ?  absmax : Math.max(...allVals, 1e-12);
+    const common = { colorscale, reversescale: false, zmin, zmax, zsmooth: "best", hoverongaps: false };
+
+    traces.push({ type: "heatmap", ...common, showscale: false,
+                  x: data.inlet.x, y: data.inlet.y, z: data.inlet.z });
+    traces.push({ type: "heatmap", ...common, showscale: false,
+                  x: data.downstream_upper.x, y: data.downstream_upper.y, z: data.downstream_upper.z });
+    traces.push({ type: "heatmap", ...common, showscale: true,
+                  x: data.downstream_lower.x, y: data.downstream_lower.y, z: data.downstream_lower.z,
+                  colorbar: { thickness: 12, len: 0.9,
+                    tickfont: { color: "#8a7a58", size: 9 },
+                    title: { text: fieldLabel(), side: "right", font: { color: "#8a7a58", size: 10 } } }
+                 });
+
+    const s = data.step_rect;
+    layout.shapes.push({
+      type: "rect", x0: s.x0, x1: s.x1, y0: s.y0, y1: s.y1,
+      fillcolor: "#1a1200", line: { color: "#4a3820", width: 1.5 }, layer: "above",
+    });
+    const dom = data.domain;
+    layout.shapes.push({
+      type: "path",
+      path: `M ${s.x0},${dom.y1} L ${dom.x1},${dom.y1} L ${dom.x1},${dom.y0}
+             L ${s.x1},${dom.y0} L ${s.x1},${s.y1} L ${s.x0},${s.y1} Z`,
+      fillcolor: "rgba(0,0,0,0)", line: { color: "#4a3820", width: 1.5 }, layer: "above",
+    });
+  }
+
+  // Velocity arrows
+  if (showVectors && data.vectors && currentField !== "p") {
+    const vd = data.vectors;
+    const domainW = data.x ? (data.x[data.x.length-1] - data.x[0]) : 1.0;
+    const scale = 0.4 * domainW / (vd.u_scale || 1.0) * 0.12;
+    const ann = [];
+    for (let k = 0; k < vd.x.length; k++) {
+      const mag = Math.hypot(vd.u[k], vd.v[k]);
+      if (mag < 1e-8) continue;
+      ann.push({
+        ax: vd.x[k], ay: vd.y[k],
+        x:  vd.x[k] + vd.u[k] * scale,
+        y:  vd.y[k] + vd.v[k] * scale,
+        xref: "x", yref: "y", axref: "x", ayref: "y",
+        showarrow: true, arrowhead: 2, arrowsize: 0.8, arrowwidth: 1.0,
+        arrowcolor: "rgba(200,180,120,0.5)",
+      });
+    }
+    layout.annotations = ann;
+  }
+
+  Plotly.react("plot", traces, layout, { responsive: true, displayModeBar: false });
+}
+
+function fieldLabel() {
+  return { U_mag: "|U| m/s", U_x: "Uₓ m/s", U_y: "Uᵧ m/s", p: "p m²/s²" }[currentField] || currentField;
+}
+
+// ═══════════════════════════════════════════════════════
+//  SVG Diagrams
+// ═══════════════════════════════════════════════════════
+const DIAGRAMS = {
+  "01_lid_cavity": `
+    <svg viewBox="0 0 200 150" class="diagram-svg">
+      <defs>
+        <marker id="arr" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+          <path d="M0,0 L6,3 L0,6 Z" fill="#c8a030"/>
+        </marker>
+        <marker id="arr-dim" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+          <path d="M0,0 L6,3 L0,6 Z" fill="#7a6018"/>
+        </marker>
+      </defs>
+      <!-- cavity walls -->
+      <rect x="30" y="20" width="140" height="110" class="wall"/>
+      <!-- lid hatching (top) -->
+      <line x1="30" y1="20" x2="170" y2="20" stroke="#c8a030" stroke-width="2.5"/>
+      <!-- lid arrows -->
+      <line x1="48" y1="11" x2="72" y2="11" class="arrow"/>
+      <line x1="88" y1="11" x2="112" y2="11" class="arrow"/>
+      <line x1="128" y1="11" x2="152" y2="11" class="arrow"/>
+      <!-- primary vortex (clockwise ellipse) -->
+      <ellipse cx="100" cy="68" rx="42" ry="35" class="curl"/>
+      <!-- vortex arrow stub -->
+      <line x1="142" y1="68" x2="142" y2="52" class="curl"/>
+      <!-- labels -->
+      <text x="100" y="8" text-anchor="middle" class="label" fill="#c8b880" font-style="italic">moving lid (U)</text>
+      <text x="18" y="78" class="label" fill="#8a7a58" text-anchor="middle" transform="rotate(-90,18,78)">fixed wall</text>
+      <text x="100" y="68" text-anchor="middle" class="label" fill="#7a6018">vortex</text>
+    </svg>`,
+
+  "02_channel_flow": `
+    <svg viewBox="0 0 200 150" class="diagram-svg">
+      <defs>
+        <marker id="arr" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+          <path d="M0,0 L6,3 L0,6 Z" fill="#c8a030"/>
+        </marker>
+      </defs>
+      <!-- channel walls -->
+      <line x1="30" y1="28" x2="178" y2="28" class="wall"/>
+      <line x1="30" y1="118" x2="178" y2="118" class="wall"/>
+      <!-- inlet plug profile arrows (uniform) -->
+      <line x1="18" y1="40" x2="38" y2="40" class="arrow"/>
+      <line x1="18" y1="55" x2="38" y2="55" class="arrow"/>
+      <line x1="18" y1="73" x2="38" y2="73" class="arrow"/>
+      <line x1="18" y1="90" x2="38" y2="90" class="arrow"/>
+      <line x1="18" y1="106" x2="38" y2="106" class="arrow"/>
+      <!-- developed parabolic profile -->
+      <path d="M 38,28 Q 80,73 38,118" stroke="#c8a030" stroke-width="1.2" fill="rgba(200,160,48,0.08)" class="arrow" style="marker-end:none"/>
+      <!-- outlet arrows (parabolic lengths) -->
+      <line x1="145" y1="38" x2="158" y2="38" class="arrow"/>
+      <line x1="145" y1="52" x2="165" y2="52" class="arrow"/>
+      <line x1="145" y1="66" x2="172" y2="66" class="arrow"/>
+      <line x1="145" y1="73" x2="175" y2="73" class="arrow"/>
+      <line x1="145" y1="80" x2="172" y2="80" class="arrow"/>
+      <line x1="145" y1="94" x2="165" y2="94" class="arrow"/>
+      <line x1="145" y1="108" x2="158" y2="108" class="arrow"/>
+      <!-- labels -->
+      <text x="12" y="73" text-anchor="middle" class="label" fill="#8a7a58" transform="rotate(-90,12,73)">inlet</text>
+      <text x="80" y="145" text-anchor="middle" class="label" fill="#7a6018" font-style="italic">developing flow → parabolic</text>
+    </svg>`,
+
+  "03_backward_step": `
+    <svg viewBox="0 0 200 150" class="diagram-svg">
+      <defs>
+        <marker id="arr" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+          <path d="M0,0 L6,3 L0,6 Z" fill="#c8a030"/>
+        </marker>
+        <marker id="arr-dim" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+          <path d="M0,0 L6,3 L0,6 Z" fill="#7a6018"/>
+        </marker>
+      </defs>
+      <!-- L-shaped domain outline -->
+      <polyline points="20,20 20,75 75,75 75,130 185,130 185,20 20,20" class="wall"/>
+      <!-- step solid block (shaded) -->
+      <rect x="20" y="75" width="55" height="55" class="shaded"/>
+      <polyline points="20,75 75,75 75,130" stroke="#4a3820" stroke-width="1" fill="none"/>
+      <!-- inlet arrows -->
+      <line x1="8"  y1="32" x2="22" y2="32" class="arrow"/>
+      <line x1="8"  y1="48" x2="22" y2="48" class="arrow"/>
+      <line x1="8"  y1="63" x2="22" y2="63" class="arrow"/>
+      <!-- main flow arrows (post-step) -->
+      <line x1="95"  y1="28" x2="115" y2="28" class="arrow"/>
+      <line x1="115" y1="28" x2="138" y2="28" class="arrow"/>
+      <!-- recirculation bubble -->
+      <path d="M 80,120 Q 115,90 140,118" stroke="#7a6018" stroke-width="1" fill="rgba(122,96,24,0.1)"
+            stroke-dasharray="3 2" marker-end="url(#arr-dim)"/>
+      <!-- reattachment label -->
+      <line x1="138" y1="130" x2="138" y2="115" stroke="#7a6018" stroke-width="0.8" stroke-dasharray="2 2"/>
+      <text x="143" y="125" class="label" fill="#7a6018" font-style="italic">X&#x1D63;</text>
+      <!-- labels -->
+      <text x="6" y="48" class="label" fill="#8a7a58" text-anchor="middle" transform="rotate(-90,6,48)">inlet</text>
+      <text x="46" y="106" text-anchor="middle" class="label" fill="#5a4a30">step</text>
+      <text x="128" y="107" text-anchor="middle" class="label" fill="#7a6018" font-style="italic">recirculation</text>
+    </svg>`,
+};
+
+function updateDiagram(cid) {
+  document.getElementById("case-diagram").innerHTML = DIAGRAMS[cid] || "";
+}
+
+// ═══════════════════════════════════════════════════════
+//  Physics insight (KaTeX)
+// ═══════════════════════════════════════════════════════
+const PHYSICS_HTML = {
+  "01_lid_cavity": `
+    <h3>Lid-Driven Cavity</h3>
+    <p>A square box of fluid set in motion solely by the top wall sliding at velocity $U$.
+    No pressure gradient — shear stress alone drives the entire flow.</p>
+    <div class="eqn">$$\\text{Re} = \\frac{U L}{\\nu}$$</div>
+    <p>At low Re the flow forms a single large vortex. Above Re&nbsp;&approx;&nbsp;1000 secondary
+    corner vortices appear. This is the canonical benchmark for 2-D Navier-Stokes solvers.</p>
+    <p class="refs">Ghia et al. (1982), Computers &amp; Fluids</p>`,
+
+  "02_channel_flow": `
+    <h3>Planar Poiseuille Flow</h3>
+    <p>Flow between two infinite parallel plates, driven by a uniform inlet profile.
+    Viscosity gradually reshapes the plug into a parabola — the classical <em>Poiseuille</em> solution.</p>
+    <div class="eqn">$$u(y) = \\frac{3}{2}\\,U_{\\text{in}}\\left[1 - \\left(\\frac{2y}{H}-1\\right)^{\\!2}\\right]$$</div>
+    <p>The entry length needed to reach the fully-developed profile: $L_e \\approx 0.06\\,\\text{Re}\\,H$.
+    The analytical overlay on the plot lets you verify convergence directly.</p>
+    <p class="refs">Hagen–Poiseuille (planar) — analytical solution</p>`,
+
+  "03_backward_step": `
+    <h3>Backward-Facing Step</h3>
+    <p>Flow passes through a channel then suddenly expands over a step of height $h = H/2$.
+    The abrupt geometry forces the flow to separate, creating a recirculation bubble.</p>
+    <div class="eqn">$$\\frac{X_r}{h} \\approx 0.0729\\,\\text{Re}$$</div>
+    <p>The reattachment length $X_r$ (where the bubble ends) grows linearly with Reynolds number
+    in the laminar regime. This is a key test for turbulence models at higher Re.</p>
+    <p class="refs">Armaly et al. (1983), J. Fluid Mech.</p>`,
+};
+
+function updateInsight(info) {
+  const box = document.getElementById("insight-box");
+  const html = PHYSICS_HTML[info.id] || `<h3>${info.name}</h3><p>${info.description}</p>`;
+  box.innerHTML = html;
+  // Trigger KaTeX rendering on the newly inserted nodes
+  if (window.renderMathInElement) {
+    renderMathInElement(box, {
+      delimiters: [
+        { left: "$$", right: "$$", display: true },
+        { left: "$",  right: "$",  display: false },
+      ],
+    });
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+//  Polling
+// ═══════════════════════════════════════════════════════
+function startPolling() {
+  clearInterval(pollTimer);
+  pollTimer = setInterval(poll, 1200);
+}
+
+async function poll() {
+  if (!currentCase) return;
+  const s = await api(`/api/case/${currentCase}/status`);
+  updateBadge(s.status);
+  const pb = document.getElementById("progress-bar-wrap");
+  if (s.status === "running") {
+    pb.style.display = "block";
+  } else {
+    pb.style.display = "none";
+    if (s.status === "done") await refreshTimes(false);
+  }
+
+  const logData = await api(`/api/case/${currentCase}/log?offset=${logOffset}`);
+  if (logData.lines && logData.lines.length) {
+    appendLog(logData.lines);
+    logOffset = logData.total;
+  }
+}
+
+function appendLog(lines) {
+  const el = document.getElementById("log-output");
+  const atBottom = el.scrollHeight - el.clientHeight - el.scrollTop < 30;
+  lines.forEach(line => {
+    const span = document.createElement("span");
+    if (/^Time =/.test(line))          span.className = "log-time";
+    else if (/Courant/.test(line))     span.className = "log-cfl";
+    else if (/ERROR|FATAL/.test(line)) span.className = "log-err";
+    else if (/---|\=\=\=/.test(line))  span.className = "log-step";
+    span.textContent = line + "\n";
+    el.appendChild(span);
+  });
+  if (atBottom) el.scrollTop = el.scrollHeight;
+}
+
+// ═══════════════════════════════════════════════════════
+//  Status badge
+// ═══════════════════════════════════════════════════════
+function updateBadge(status) {
+  const b = document.getElementById("status-badge");
+  b.className = "status-badge " + status;
+  b.textContent = status;
+}
+
+// ═══════════════════════════════════════════════════════
+//  Overlay
+// ═══════════════════════════════════════════════════════
+function showOverlay(msg) {
+  const ov = document.getElementById("plot-overlay");
+  ov.textContent = msg;
+  ov.style.display = "flex";
+}
+function hideOverlay() {
+  document.getElementById("plot-overlay").style.display = "none";
+}
+
+// ═══════════════════════════════════════════════════════
+//  Fetch helper
+// ═══════════════════════════════════════════════════════
+async function api(url, method = "GET", body) {
+  const opts = { method, headers: {} };
+  if (body) { opts.body = JSON.stringify(body); opts.headers["Content-Type"] = "application/json"; }
+  const r = await fetch(url, opts);
+  return r.json();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# OpenFOAM generated case files (everything inside cases/ except source configs)
+cases/*/[0-9]*/
+cases/*/constant/polyMesh/
+cases/*/constant/transportProperties
+cases/*/system/blockMeshDict
+cases/*/system/controlDict
+cases/*/system/fvSchemes
+cases/*/system/fvSolution
+cases/*/log.*
+cases/*/config.json
+
+# OS
+.DS_Store
